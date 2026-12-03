@@ -936,6 +936,8 @@ namespace NMR {
 	void CXmlReader_Native::pushZeroInsert(_In_ nfChar * pChar)
 	{
 		__NMRASSERT(pChar != nullptr);
+		if (m_nZeroInsertIndex >= m_ZeroInsertArray.size())
+			throw CNMRException(NMR_ERROR_XMLPARSER_INVALIDATTRIBVALUE);
 		m_ZeroInsertArray[m_nZeroInsertIndex] = pChar;
 		m_nZeroInsertIndex++;
 	}
