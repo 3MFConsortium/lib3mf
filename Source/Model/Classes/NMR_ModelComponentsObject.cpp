@@ -34,6 +34,7 @@ component object.
 
 #include "Model/Classes/NMR_ModelComponentsObject.h" 
 #include "Common/NMR_Exception.h"
+#include "Model/Classes/NMR_Model.h"
 
 namespace NMR {
 	
@@ -121,6 +122,21 @@ namespace NMR {
 
 	nfBool CModelComponentsObject::isValidForSlices(const NMATRIX3& totalParentMatrix)
 	{
+		// Nothing to validate if the model does not contain any slice stack.
+		CModel * pModel = getModel();
+		if (pModel && (pModel->getSliceStackCount() == 0))
+			return true;
+
+		nfUint64 nVisitBudget = NMR_MAXCOMPONENTTRAVERSALVISITS;
+		return isValidForSlicesBounded(totalParentMatrix, nVisitBudget, 0);
+	}
+
+	nfBool CModelComponentsObject::isValidForSlicesBounded(const NMATRIX3& totalParentMatrix, nfUint64 & nVisitBudget, nfUint32 nDepth)
+	{
+		if ((nDepth > NMR_MAXCOMPONENTTRAVERSALDEPTH) || (nVisitBudget == 0))
+			throw CNMRException(NMR_ERROR_REFERENCESTOODEEP);
+		nVisitBudget--;
+
 		if (this->getSliceStack().get()) {
 			if (!fnMATRIX3_isplanar(totalParentMatrix)) {
 				return false;
@@ -131,8 +147,15 @@ namespace NMR {
 			CModelObject * pObject = (*iIterator)->getObject();
 			__NMRASSERT(pObject);
 			NMATRIX3 curMat = fnMATRIX3_multiply(totalParentMatrix, (*iIterator)->getTransform());
-			if (!pObject->isValidForSlices(curMat))
-				return false;
+			CModelComponentsObject * pComponentsObject = dynamic_cast<CModelComponentsObject *>(pObject);
+			if (pComponentsObject) {
+				if (!pComponentsObject->isValidForSlicesBounded(curMat, nVisitBudget, nDepth + 1))
+					return false;
+			}
+			else {
+				if (!pObject->isValidForSlices(curMat))
+					return false;
+			}
 		}
 
 		return true;
@@ -140,6 +163,10 @@ namespace NMR {
 
 	void CModelComponentsObject::calculateComponentDepthLevel(nfUint32 nLevel)
 	{
+		// Already visited at this level or deeper: the subtree has been processed with
+		// at least the same levels, so walking it again cannot change any result.
+		if ((getComponentDepthLevel() != 0) && (nLevel <= getComponentDepthLevel()))
+			return;
 		CModelObject::calculateComponentDepthLevel(nLevel);
 		for (auto iIterator = m_Components.begin(); iIterator != m_Components.end(); iIterator++) {
 			CModelObject * pObject = (*iIterator)->getObject();
