@@ -42,6 +42,11 @@ component object.
 
 #include <list>
 
+// Upper bounds for walking a component graph. Components may reference the same
+// object many times, so the number of paths can grow exponentially with depth.
+#define NMR_MAXCOMPONENTTRAVERSALDEPTH 1024
+#define NMR_MAXCOMPONENTTRAVERSALVISITS (1ULL << 24)
+
 namespace NMR {
 
 	class CModel;
@@ -66,6 +71,7 @@ namespace NMR {
 
 		nfBool hasSlices(nfBool bRecursive) override;
 		nfBool isValidForSlices(const NMATRIX3& totalParentMatrix) override;
+		nfBool isValidForSlicesBounded(const NMATRIX3& totalParentMatrix, nfUint64 & nVisitBudget, nfUint32 nDepth);
 
 		void calculateComponentDepthLevel(nfUint32 nLevel) override;
 
