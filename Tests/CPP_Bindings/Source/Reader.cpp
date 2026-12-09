@@ -200,4 +200,9 @@ namespace Lib3MF
 		reader->ReadFromFile(sTestFilesPath + "/Reader/" + "cam_51476_test.3mf");
 		CheckReaderWarnings(Reader::reader3MF, 0);
 	}
+
+	TEST_F(Reader, AttributeNameWhitespaceOverflow) {
+		auto reader = model->QueryReader("3mf");
+		ASSERT_SPECIFIC_THROW(reader->ReadFromFile(sTestFilesPath + "/Reader/" + "AttributeNameWhitespaceOverflow.3mf"), ELib3MFException);
+	}
 }
