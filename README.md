@@ -41,6 +41,8 @@ lib3mf is an open source project and supported by the [3MF Consortium](https://3
 Contributions are welcome and we are always looking for people that improve the implementation of the specification and extensions of 3MF. Have a look at the [contributor's guide](CONTRIBUTING.md) for details.
 This page also contains a section about building lib3mf from source or obtaining nightly snapshot builds.
 
+Issues are labelled by severity and triage status as described in the [issue triage guide](docs/ISSUE_TRIAGE.md).
+
 ## Licenses and third party code
 lib3mf is released under the [BSD license](LICENSE). The library contains code of the following [third parties](SDK/Credits.txt):
 1. libzip 1.10.1, https://libzip.org/license/
