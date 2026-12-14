@@ -480,7 +480,7 @@ jobs:
           path: lib3mf_sdk.zip
       - name: Unpack the SDK
         run: |
-          unzip lib3mf_sdk.zip/lib3mf_sdk.zip
+          Expand-Archive -Path lib3mf_sdk.zip/lib3mf_sdk.zip -DestinationPath .
       - name: Build CppDynamic
         run: |
           ./Examples/CppDynamic/GenerateVS2022.bat
@@ -507,7 +507,7 @@ jobs:
           path: lib3mf-${{ env.LIB3MF_VERSION }}-Windows.zip
       - name: Unpack the cpacked SDK
         run: |
-          unzip lib3mf-${{ env.LIB3MF_VERSION }}-Windows.zip/lib3mf-${{ env.LIB3MF_VERSION }}-Windows.zip
+          Expand-Archive -Path lib3mf-${{ env.LIB3MF_VERSION }}-Windows.zip/lib3mf-${{ env.LIB3MF_VERSION }}-Windows.zip -DestinationPath .
       - name: Build CppDynamic - CPack (Windows)
         run: | 
           ./SDK/CPackExamples/CppDynamic/GenerateVS2022.bat
