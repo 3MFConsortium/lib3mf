@@ -778,6 +778,28 @@ namespace Lib3MF
                                  functionIterator->GetCurrentFunction());
     }
 
+    TEST_F(Volumetric, ReadImage3DAndFunctionWithoutWarnings)
+    {
+        auto image = model->AddImageStack(1000, 1000, 1);
+        image->CreateSheetFromFile(0, "/3D/Textures/layer.png",
+                                   InFolder + "ColorMapRGB2D/img_01.png");
+        model->AddFunctionFromImage3D(image.get());
+
+        std::vector<Lib3MF_uint8> buffer;
+        writer3MF->WriteToBuffer(buffer);
+        for (bool strict : {false, true})
+        {
+            SCOPED_TRACE(strict);
+            auto target = wrapper->CreateModel();
+            auto reader = target->QueryReader("3mf");
+            reader->SetStrictModeActive(strict);
+            ASSERT_NO_THROW(reader->ReadFromBuffer(buffer));
+            CheckReaderWarnings(reader, 0);
+            EXPECT_EQ(target->GetImage3Ds()->Count(), 1u);
+            EXPECT_EQ(target->GetFunctions()->Count(), 1u);
+        }
+    }
+
     /**
      * @brief Test case for creating and loading a function from an image3D
      * color.
