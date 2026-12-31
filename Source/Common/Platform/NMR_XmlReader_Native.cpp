@@ -95,6 +95,29 @@ namespace NMR {
 		*pWriteChar = 0;
 	}
 
+	// An encrypted part consists of a header ("%3McF", with its length at byte 8) and
+	// ciphertext. It only reaches the XML parser if no decryption callback is registered.
+	// A header followed by plain XML is left to the parser, which accepts it.
+	static bool isStillEncrypted(const nfChar * pData, nfUint32 cbSize)
+	{
+		if ((cbSize < 12) || (strncmp(pData, "%3McF", 5) != 0))
+			return false;
+
+		const nfByte * pBytes = reinterpret_cast<const nfByte *>(pData);
+		nfUint32 cbHeader = pBytes[8] | (pBytes[9] << 8) | (pBytes[10] << 16) | ((nfUint32)pBytes[11] << 24);
+		if (cbHeader >= cbSize)
+			return false;
+
+		// skip an optional byte order mark and whitespace, then expect markup
+		nfUint32 nPos = cbHeader;
+		if ((cbSize - nPos >= 3) && (pBytes[nPos] == 0xEF) && (pBytes[nPos + 1] == 0xBB) && (pBytes[nPos + 2] == 0xBF))
+			nPos += 3;
+		while ((nPos < cbSize) && ((pData[nPos] == ' ') || (pData[nPos] == '\t') || (pData[nPos] == '\r') || (pData[nPos] == '\n')))
+			nPos++;
+
+		return (nPos < cbSize) && (pData[nPos] != '<');
+	}
+
 	nfUint32 nfStrLen(_In_ const nfChar * pszString)
 	{
 		nfUint32 nResult = 0;
@@ -120,6 +143,7 @@ namespace NMR {
 		}
 
 		m_cbBufferCapacity = cbBufferCapacity;
+		m_bIsFirstBuffer = true;
 		m_UTF8Buffer1.resize(cbBufferCapacity);
 		m_UTF8Buffer2.resize(cbBufferCapacity);
 		m_CurrentEntityList.resize(cbBufferCapacity);
@@ -435,6 +459,12 @@ namespace NMR {
 		// Read buffer into memory
 		cbBytesRead = m_pImportStream->readIntoBuffer((nfByte*)(&((*m_pNextBuffer)[m_nCurrentBufferSize])), cbReadSize, false);
 		m_nCurrentBufferSize += (nfUint32)cbBytesRead;
+
+		if (m_bIsFirstBuffer) {
+			m_bIsFirstBuffer = false;
+			if (isStillEncrypted(&(*m_pNextBuffer)[0], m_nCurrentBufferSize))
+				throw CNMRException(NMR_ERROR_DEKDESCRIPTORNOTFOUND);
+		}
 
 		// Update Progress
 		m_pProgressMonitor->IncrementProgress(double(cbBytesRead));

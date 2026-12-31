@@ -551,6 +551,21 @@ namespace Lib3MF {
 		}
 	}
 
+	// #482: without callbacks the error must name the cause, not report broken XML
+	TEST_F(SecureContentT, ReadEncryptedPartWithoutCallbacks) {
+		for (auto sFile : { "keystore_encrypted.3mf", "keystore_encrypted_compressed.3mf" }) {
+			auto reader = model->QueryReader("3mf");
+			try {
+				reader->ReadFromFile(sTestFilesPath + "/SecureContent/" + sFile);
+				FAIL() << "reading " << sFile << " must fail";
+			}
+			catch (ELib3MFException & e) {
+				ASSERT_NE(std::string(e.what()).find("data encryption client was not registered"), std::string::npos) << e.what();
+			}
+			model = wrapper->CreateModel();
+		}
+	}
+
 	TEST_F(SecureContentT, DEKReadTest) {
 		auto reader = model->QueryReader("3mf");
 		DEKCallbackData data;
