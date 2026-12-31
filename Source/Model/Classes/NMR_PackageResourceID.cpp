@@ -146,15 +146,11 @@ namespace NMR {
 			throw CNMRException(NMR_ERROR_DUPLICATERESOURCEID);
 
 		PPackageResourceID pPackageResourceID = std::make_shared<CPackageResourceID>(this, pModelPath, id);
-		UniqueIDPackageIdMap::const_iterator biggestId = std::max_element(m_resourceIDs.begin(), m_resourceIDs.end(), [](const UniqueIdPackageIdPair & v1, const UniqueIdPackageIdPair v2) {
-			return v1.first < v2.first;
-		});
-		if (biggestId != m_resourceIDs.end()) {
-			pPackageResourceID->setUniqueID(int(biggestId->first) + 1);
+		if (!m_resourceIDs.empty()) {
+			pPackageResourceID->setUniqueID(int(m_resourceIDs.rbegin()->first) + 1);
 		} else {
 			pPackageResourceID->setUniqueID(1);
 		}
-
 
 		m_resourceIDs.insert(std::make_pair(pPackageResourceID->getUniqueID(), pPackageResourceID));
 		m_IdAndPathToPackageResourceIDs.insert(std::make_pair(std::make_pair(id, pModelPath), pPackageResourceID));

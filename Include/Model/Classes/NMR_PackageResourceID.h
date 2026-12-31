@@ -91,7 +91,8 @@ namespace NMR {
 	typedef std::shared_ptr<CPackageResourceID> PPackageResourceID;
 
 
-	using UniqueIDPackageIdMap = std::unordered_map<UniqueResourceID, PPackageResourceID>;
+	// ordered, so that the largest unique ID is available without a linear search
+	using UniqueIDPackageIdMap = std::map<UniqueResourceID, PPackageResourceID>;
 	using UniqueIdPackageIdPair = std::pair<UniqueResourceID, PPackageResourceID>;
 
 	class CResourceHandler {
