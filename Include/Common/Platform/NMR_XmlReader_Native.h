@@ -79,6 +79,8 @@ namespace NMR {
 		PProgressMonitor m_pProgressMonitor;
 
 		nfUint32 m_cbBufferCapacity;
+		// set until the start of the stream has been inspected
+		nfBool m_bIsFirstBuffer;
 		// Allocated memory of current and next chunk
 		std::vector<nfChar> m_UTF8Buffer1;
 		std::vector<nfChar> m_UTF8Buffer2;
