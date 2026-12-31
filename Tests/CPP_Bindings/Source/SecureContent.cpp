@@ -314,6 +314,36 @@ namespace Lib3MF {
 	}
 
 
+	// #275: all secure content can be removed again
+	TEST_F(SecureContentT, RemoveAllSecureContent) {
+		auto part = model->FindOrCreatePackagePart("/3D/secret.model");
+		auto keyStore = model->GetKeyStore();
+		auto consumer = keyStore->AddConsumer("LIB3MF#TEST", "contentKey", "");
+		auto group = keyStore->AddResourceDataGroup();
+		auto resourceData = keyStore->AddResourceData(group.get(), part.get(), eEncryptionAlgorithm::AES256_GCM, eCompression::NoCompression, std::vector<Lib3MF_uint8>());
+
+		// a group that still protects a part must not be removed
+		ASSERT_SPECIFIC_THROW(keyStore->RemoveResourceDataGroup(group.get()), ELib3MFException);
+		ASSERT_EQ(keyStore->GetResourceDataGroupCount(), 1);
+
+		keyStore->RemoveResourceData(resourceData.get());
+		keyStore->RemoveResourceDataGroup(group.get());
+		keyStore->RemoveConsumer(consumer.get());
+		ASSERT_EQ(keyStore->GetResourceDataGroupCount(), 0);
+
+		std::vector<Lib3MF_uint8> buffer;
+		model->QueryWriter("3mf")->WriteToBuffer(buffer);
+		std::string content(buffer.begin(), buffer.end());
+		ASSERT_EQ(content.find("keystore"), std::string::npos);
+
+		auto readModel = wrapper->CreateModel();
+		auto reader = readModel->QueryReader("3mf");
+		reader->SetStrictModeActive(true);
+		reader->ReadFromBuffer(buffer);
+		ASSERT_EQ(readModel->GetKeyStore()->GetConsumerCount(), 0);
+		ASSERT_EQ(readModel->GetKeyStore()->GetResourceDataGroupCount(), 0);
+	}
+
 	TEST_F(SecureContentT, ManageAccessRight) {
 		Lib3MF::PKeyStore keyStore = model->GetKeyStore();
 		ASSERT_TRUE(nullptr != keyStore);
