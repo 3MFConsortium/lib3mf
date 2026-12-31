@@ -141,7 +141,19 @@ namespace NMR {
 	}
 
 	void CKeyStore::removeResourceDataGroup(PKeyStoreResourceDataGroup rdg) {
-		throw CNMRException(NMR_ERROR_NOTIMPLEMENTED);
+		std::lock_guard<std::mutex> guard(mtx);
+		auto found = std::find(m_ResourceDataGroups.begin(), m_ResourceDataGroups.end(), rdg);
+		if (found == m_ResourceDataGroups.end())
+			return;
+
+		// Removing a group that is still in use would silently leave its parts unencrypted
+		for (auto const & rd : m_ResourceDatas) {
+			if (rd->getGroup() == rdg)
+				throw CNMRException(NMR_ERROR_INVALIDPARAM);
+		}
+
+		m_ResourceDataGroupsRefs.erase(rdg->getKeyUUID());
+		m_ResourceDataGroups.erase(found);
 	}
 
 	nfUint64 CKeyStore::addResourceData(PKeyStoreResourceData const & rd) {
