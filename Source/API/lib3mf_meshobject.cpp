@@ -110,8 +110,18 @@ Lib3MF_uint32 CMeshObject::GetTriangleCount ()
 	return mesh()->getFaceCount();
 }
 
+// NaN and infinity cannot be represented in a 3MF file
+static void checkFiniteCoordinates(const sLib3MFPosition & Coordinates)
+{
+	for (int j = 0; j < 3; j++) {
+		if (!std::isfinite(Coordinates.m_Coordinates[j]))
+			throw ELib3MFInterfaceException(LIB3MF_ERROR_INVALIDPARAM);
+	}
+}
+
 void CMeshObject::SetVertex (const Lib3MF_uint32 nIndex, const sLib3MFPosition Coordinates)
 {
+	checkFiniteCoordinates(Coordinates);
 	NMR::MESHNODE* node = mesh()->getNode(nIndex);
 	node->m_position.m_fields[0] = Coordinates.m_Coordinates[0];
 	node->m_position.m_fields[1] = Coordinates.m_Coordinates[1];
@@ -130,6 +140,7 @@ sLib3MFPosition CMeshObject::GetVertex(const Lib3MF_uint32 nIndex)
 
 Lib3MF_uint32 CMeshObject::AddVertex (const sLib3MFPosition Coordinates)
 {
+	checkFiniteCoordinates(Coordinates);
 	return mesh()->addNode(Coordinates.m_Coordinates[0], Coordinates.m_Coordinates[1], Coordinates.m_Coordinates[2])->m_index;
 }
 
@@ -341,6 +352,7 @@ void CMeshObject::SetGeometry(const Lib3MF_uint64 nVerticesBufferSize, const sLi
 	// Rebuild Mesh Coordinates
 	const sLib3MFPosition * pVertex = pVerticesBuffer;
 	for (Lib3MF_uint64 nIndex = 0; nIndex < nVerticesBufferSize; nIndex++) {
+		checkFiniteCoordinates(*pVertex);
 		for (int j = 0; j < 3; j++) {
 			if (std::fabs(pVertex->m_Coordinates[j]) > NMR_MESH_MAXCOORDINATE)
 				throw ELib3MFInterfaceException(LIB3MF_ERROR_INVALIDPARAM);

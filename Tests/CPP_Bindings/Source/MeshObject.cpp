@@ -32,6 +32,7 @@ UnitTest_MeshObject.cpp: Defines Unittests for the mesh object class
 
 #include "UnitTest_Utilities.h"
 #include "lib3mf_implicit.hpp"
+#include <limits>
 
 namespace Lib3MF
 {
@@ -211,6 +212,31 @@ namespace Lib3MF
 		ASSERT_FALSE(mesh->IsValid());
 	}
 
+
+	TEST_F(MeshObject, NonFiniteVerticesAreRejected)
+	{
+		const float fNaN = std::numeric_limits<float>::quiet_NaN();
+		const float fInf = std::numeric_limits<float>::infinity();
+		auto vertex = fnCreateVertex(1.0f, 2.0f, 3.0f);
+		mesh->AddVertex(vertex);
+
+		for (float fBad : { fNaN, fInf, -fInf }) {
+			for (int j = 0; j < 3; j++) {
+				auto badVertex = vertex;
+				badVertex.m_Coordinates[j] = fBad;
+				ASSERT_SPECIFIC_THROW(mesh->AddVertex(badVertex), ELib3MFException);
+				ASSERT_SPECIFIC_THROW(mesh->SetVertex(0, badVertex), ELib3MFException);
+				std::vector<sPosition> vertices = { badVertex };
+				std::vector<sTriangle> triangles;
+				ASSERT_SPECIFIC_THROW(mesh->SetGeometry(vertices, triangles), ELib3MFException);
+				mesh->SetGeometry(std::vector<sPosition>{ vertex }, triangles);
+			}
+		}
+
+		// Only the accepted geometry remains
+		ASSERT_EQ(mesh->GetVertexCount(), 1u);
+		ASSERT_EQ(mesh->GetVertex(0).m_Coordinates[2], 3.0f);
+	}
 
 	TEST_F(MeshObject, BeamLattice)
 	{
