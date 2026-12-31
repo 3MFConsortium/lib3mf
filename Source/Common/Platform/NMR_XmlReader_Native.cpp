@@ -151,6 +151,7 @@ namespace NMR {
 		m_nZeroInsertIndex = 0;
 
 		m_bIsEOF = false;
+		m_bOverflowStartsWithTag = false;
 
 		registerNameSpace(NMR_NATIVEXMLNS_XML_PREFIX, NMR_NATIVEXMLNS_XML_URI);
 		registerNameSpace(NMR_NATIVEXMLNS_XMLNS_PREFIX, NMR_NATIVEXMLNS_XMLNS_URI);
@@ -423,6 +424,10 @@ namespace NMR {
 			for (j = 0; j < m_cbCurrentOverflowSize; j++)
 				pDst[j] = pSrc[j];
 
+			// Restore the tag start that was overwritten to terminate the preceding text
+			if (m_bOverflowStartsWithTag)
+				pDst[0] = '<';
+
 			m_nCurrentBufferSize = m_cbCurrentOverflowSize;
 			cbReadSize -= m_cbCurrentOverflowSize;
 			m_cbCurrentOverflowSize = 0;
@@ -438,6 +443,8 @@ namespace NMR {
 
 		// Update Progress
 		m_pProgressMonitor->IncrementProgress(double(cbBytesRead));
+
+		m_bOverflowStartsWithTag = false;
 
 		// Reset Entity parser
 		m_nCurrentEntityCount = 0;
@@ -468,6 +475,15 @@ namespace NMR {
 				throw CNMRException(NMR_ERROR_XMLPARSER_TOOMANYUSEDCHARS);
 
 			m_cbCurrentOverflowSize = m_nCurrentBufferSize - ((nfUint32)nUsedChars);
+
+			// A text entity is terminated by the '<' of the following tag, which is only
+			// zeroed once that tag is complete. If it is not, terminate the text here.
+			if ((m_cbCurrentOverflowSize > 0) && (m_nCurrentFullEntityCount > 0) &&
+				(m_CurrentEntityTypes[m_nCurrentFullEntityCount - 1] == NMR_NATIVEXMLTYPE_TEXT) &&
+				(*m_pCurrentEntityPointer == '<')) {
+				*m_pCurrentEntityPointer = 0;
+				m_bOverflowStartsWithTag = true;
+			}
 		}
 		else {
 			m_cbCurrentOverflowSize = 0;
