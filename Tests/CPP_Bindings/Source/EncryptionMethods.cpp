@@ -139,6 +139,71 @@ namespace Lib3MF {
 		}
 	};
 	
+	// Regression test for #392: large compressed encrypted parts must read back
+	TEST_F(EncryptionMethods, LargeCompressedPartRoundTrip) {
+		// grid sizes chosen to span several 64 kB stream chunks
+		for (int nSize : { 2, 50, 120, 300 }) {
+			PModel writeModel = wrapper->CreateModel();
+			writeModel->SetRandomNumberCallback(EncryptionCallbacks::randomNumberCallback, nullptr);
+
+			auto mesh = writeModel->AddMeshObject();
+			std::vector<sPosition> vertices;
+			std::vector<sTriangle> triangles;
+			for (int y = 0; y < nSize; y++)
+				for (int x = 0; x < nSize; x++)
+					vertices.push_back(fnCreateVertex((float)x, (float)y, (float)((x * 7 + y * 13) % 11)));
+			for (int y = 0; y + 1 < nSize; y++)
+				for (int x = 0; x + 1 < nSize; x++) {
+					int i = y * nSize + x;
+					triangles.push_back(fnCreateTriangle(i, i + 1, i + nSize));
+					triangles.push_back(fnCreateTriangle(i + 1, i + nSize + 1, i + nSize));
+				}
+			mesh->SetGeometry(vertices, triangles);
+			auto part = writeModel->FindOrCreatePackagePart("/3D/secret.model");
+			mesh->SetPackagePart(part.get());
+			writeModel->AddBuildItem(mesh.get(), getIdentityTransform());
+
+			auto writeKeyStore = writeModel->GetKeyStore();
+			auto consumer = writeKeyStore->AddConsumer("LIB3MF#TEST", "contentKey", publicKey);
+			auto group = writeKeyStore->AddResourceDataGroup();
+			group->AddAccessRight(consumer.get(), eWrappingAlgorithm::RSA_OAEP, eMgfAlgorithm::MGF1_SHA1, eDigestMethod::SHA1);
+			writeKeyStore->AddResourceData(group.get(), part.get(), eEncryptionAlgorithm::AES256_GCM, eCompression::Deflate, ByteVector({ 1, 2, 3 }));
+
+			PWriter writer = writeModel->QueryWriter("3mf");
+			DekContext writeDek;
+			reset(writeDek);
+			writer->SetContentEncryptionCallback(EncryptionCallbacks::dataEncryptClientCallback, (Lib3MF_pvoid)(&writeDek));
+			KekContext writeKek;
+			reset(writeKek);
+			writer->AddKeyWrappingCallback("LIB3MF#TEST", EncryptionCallbacks::keyEncryptClientCallback, &writeKek);
+			ByteVector buffer;
+			writer->WriteToBuffer(buffer);
+
+			PModel readModel = wrapper->CreateModel();
+			PReader reader = readModel->QueryReader("3mf");
+			DekContext readDek;
+			reset(readDek);
+			reader->SetContentEncryptionCallback(EncryptionCallbacks::dataDecryptClientCallback, (Lib3MF_pvoid)(&readDek));
+			KekContext readKek;
+			reset(readKek);
+			reader->AddKeyWrappingCallback("LIB3MF#TEST", EncryptionCallbacks::keyDecryptClientCallback, &readKek);
+			ASSERT_NO_THROW(reader->ReadFromBuffer(buffer)) << "grid size " << nSize;
+
+			auto iterator = readModel->GetMeshObjects();
+			ASSERT_TRUE(iterator->MoveNext());
+			auto readMesh = iterator->GetCurrentMeshObject();
+			std::vector<sPosition> readVertices;
+			std::vector<sTriangle> readTriangles;
+			readMesh->GetVertices(readVertices);
+			readMesh->GetTriangleIndices(readTriangles);
+			ASSERT_EQ(readVertices.size(), vertices.size());
+			ASSERT_EQ(readTriangles.size(), triangles.size());
+			for (size_t i = 0; i < vertices.size(); i++)
+				for (int j = 0; j < 3; j++)
+					ASSERT_EQ(readVertices[i].m_Coordinates[j], vertices[i].m_Coordinates[j]);
+		}
+	}
+
 	TEST_F(EncryptionMethods, RemoveEncryptionFromResource) {
 
 		auto reader = model->QueryReader("3mf");
