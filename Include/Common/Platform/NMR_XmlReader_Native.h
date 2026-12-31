@@ -111,6 +111,8 @@ namespace NMR {
 
 		// Parsing Flag
 		nfBool m_bIsEOF;
+		// The overflow begins with a tag whose '<' was replaced by a terminator
+		nfBool m_bOverflowStartsWithTag;
 
 		// How many characters have to be transferred into the next buffer?
 		nfUint32 m_cbCurrentOverflowSize;

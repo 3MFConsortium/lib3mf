@@ -201,3 +201,31 @@ namespace Lib3MF
 		CheckReaderWarnings(Reader::reader3MF, 0);
 	}
 }
+namespace Lib3MF
+{
+	// Regression test for #221: a text node that is the last complete item in a read
+	// buffer must be terminated before its escape strings are decoded
+	TEST(ReaderBufferBoundary, EscapedTextSurvivesBufferRefills)
+	{
+		const int nCount = 20000;
+		auto value = [](int i) { return "a&b<c>" + std::string(i % 17, 'x'); };
+
+		auto wrapper = CWrapper::loadLibrary();
+		auto model = wrapper->CreateModel();
+		for (int i = 0; i < nCount; i++)
+			model->GetMetaDataGroup()->AddMetaData("http://example.com/test", "key" + std::to_string(i), value(i), "xs:string", true);
+
+		std::vector<Lib3MF_uint8> buffer;
+		model->QueryWriter("3mf")->WriteToBuffer(buffer);
+
+		auto readModel = wrapper->CreateModel();
+		auto reader = readModel->QueryReader("3mf");
+		reader->SetStrictModeActive(true);
+		ASSERT_NO_THROW(reader->ReadFromBuffer(buffer));
+
+		auto group = readModel->GetMetaDataGroup();
+		ASSERT_EQ(group->GetMetaDataCount(), (Lib3MF_uint32)nCount);
+		for (int i = 0; i < nCount; i++)
+			ASSERT_EQ(group->GetMetaDataByKey("http://example.com/test", "key" + std::to_string(i))->GetValue(), value(i)) << i;
+	}
+}
