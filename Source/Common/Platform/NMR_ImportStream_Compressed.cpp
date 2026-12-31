@@ -81,35 +81,34 @@ namespace NMR {
 
 	nfUint64 CImportStream_Compressed::readIntoBuffer(nfByte * pBuffer, nfUint64 cbTotalBytesToRead, nfBool bNeedsToReadAll)
 	{
-		nfBool firstRead = m_strm.next_in == Z_NULL;
-		nfBool hasDecompressLeftovers = m_strm.avail_out == 0;
-		if (firstRead || !hasDecompressLeftovers) {
-			m_strm.avail_in = (nfUint32) m_pCompressedStream->readIntoBuffer(in, IMPORTSTREAM_COMPRESSED_CHUNKSIZE, bNeedsToReadAll);
-			if (m_strm.avail_in == 0)
-				return 0;
-			m_strm.next_in = in;
-		}
-
 		m_strm.avail_out = (nfUint32) cbTotalBytesToRead;
 		m_strm.next_out = pBuffer;
-		nfInt32 ret = inflate(&m_strm, Z_NO_FLUSH);
-		switch (ret) {
-		case Z_NEED_DICT:
-		case Z_DATA_ERROR:
-		case Z_MEM_ERROR:
-			(void)inflateEnd(&m_strm);
-			throw CNMRException(NMR_ERROR_COULDNOTINFLATE);
-		}
-		if (m_strm.avail_out == 0) {
-			nfBool reachedEndOfBuffer = m_strm.avail_in == 0;
-			if (reachedEndOfBuffer && ret != Z_STREAM_END) {
+
+		while (m_strm.avail_out > 0) {
+			// Running out of input while the output is full is not an error,
+			// the next chunk is simply fetched when it is needed.
+			if (m_strm.avail_in == 0) {
+				m_strm.avail_in = (nfUint32) m_pCompressedStream->readIntoBuffer(in, IMPORTSTREAM_COMPRESSED_CHUNKSIZE, bNeedsToReadAll);
+				m_strm.next_in = in;
+			}
+
+			nfUint32 nAvailableIn = m_strm.avail_in;
+			nfUint32 nAvailableOut = m_strm.avail_out;
+			nfInt32 ret = inflate(&m_strm, Z_NO_FLUSH);
+			switch (ret) {
+			case Z_NEED_DICT:
+			case Z_DATA_ERROR:
+			case Z_MEM_ERROR:
+				(void)inflateEnd(&m_strm);
 				throw CNMRException(NMR_ERROR_COULDNOTINFLATE);
 			}
-			return cbTotalBytesToRead;
+
+			// Stop at the end of the deflate stream, or if neither input nor output advanced
+			if ((ret == Z_STREAM_END) || ((nAvailableIn == m_strm.avail_in) && (nAvailableOut == m_strm.avail_out)))
+				break;
 		}
 
-		nfUint64 bytesDecompressed = cbTotalBytesToRead - m_strm.avail_out;
-		return readIntoBuffer(pBuffer + bytesDecompressed, m_strm.avail_out, bNeedsToReadAll) + bytesDecompressed;
+		return cbTotalBytesToRead - m_strm.avail_out;
 	}
 	
 	nfUint64 CImportStream_Compressed::retrieveSize()
